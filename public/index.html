@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>X投稿スケジューラー</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #f9f9f7;
+      --surface: #ffffff;
+      --border: #e5e4df;
+      --border-mid: #d0cfc9;
+      --text: #1a1a18;
+      --text-muted: #6b6b65;
+      --text-hint: #9e9d97;
+      --accent: #1a6ef5;
+      --accent-bg: #eff5ff;
+      --accent-border: #b8d0fc;
+      --success: #15803d;
+      --success-bg: #f0fdf4;
+      --success-border: #a7f3c0;
+      --warn-bg: #fffbeb;
+      --warn-border: #fcd34d;
+      --warn-text: #92400e;
+      --radius: 12px;
+      --radius-sm: 8px;
+    }
+
+    body {
+      font-family: -apple-system, 'Hiragino Sans', 'Yu Gothic', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 2rem 1rem;
+    }
+
+    .container { max-width: 680px; margin: 0 auto; }
+
+    .header { margin-bottom: 1.5rem; }
+    .header h1 { font-size: 22px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+    .header p { font-size: 14px; color: var(--text-muted); margin-top: 4px; }
+
+    .tabs { display: flex; background: var(--border); border-radius: var(--radius); padding: 3px; gap: 3px; margin-bottom: 1.25rem; }
+    .tab { flex: 1; padding: 9px; font-size: 14px; font-weight: 500; text-align: center; cursor: pointer; border-radius: 10px; border: none; background: none; color: var(--text-muted); transition: all 0.15s; }
+    .tab.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem 1.25rem; margin-bottom: 1rem; }
+    .card-label { font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 0.75rem; display: flex; align-items: center; gap: 6px; }
+    .step { width: 20px; height: 20px; border-radius: 50%; background: var(--accent-bg); color: var(--accent); font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; }
+
+    .keyword-grid { display: flex; flex-wrap: wrap; gap: 7px; }
+    .kw { padding: 5px 13px; border-radius: 99px; font-size: 13px; border: 1px solid var(--border-mid); cursor: pointer; color: var(--text-muted); background: var(--bg); transition: all 0.12s; user-select: none; }
+    .kw.active { background: var(--accent-bg); border-color: var(--accent-border); color: var(--accent); font-weight: 500; }
+
+    .tone-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .tone { padding: 10px 8px; border-radius: var(--radius-sm); border: 1px solid var(--border); cursor: pointer; text-align: center; transition: all 0.12s; }
+    .tone:hover { border-color: var(--border-mid); }
+    .tone.active { border: 2px solid var(--accent); background: var(--accent-bg); }
+    .tone-icon { font-size: 20px; margin-bottom: 3px; }
+    .tone-name { font-size: 13px; font-weight: 500; }
+    .tone-desc { font-size: 11px; color: var(--text-muted); }
+
+    .freq-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 1rem; }
+    .freq { padding: 8px 4px; text-align: center; border-radius: var(--radius-sm); border: 1px solid var(--border); cursor: pointer; font-size: 13px; color: var(--text-muted); background: var(--bg); transition: all 0.12s; user-select: none; }
+    .freq.active { background: var(--accent-bg); border-color: var(--accent-border); color: var(--accent); font-weight: 500; }
+
+    .time-slots { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 1rem; }
+    .tslot { padding: 5px 11px; border-radius: 99px; font-size: 13px; border: 1px solid var(--border-mid); cursor: pointer; color: var(--text-muted); background: var(--bg); transition: all 0.12s; }
+    .tslot.active { background: var(--accent-bg); border-color: var(--accent-border); color: var(--accent); font-weight: 500; }
+
+    .date-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .field-group { display: flex; flex-direction: column; gap: 4px; }
+    .field-label { font-size: 12px; color: var(--text-muted); }
+    input[type="date"] { width: 100%; padding: 8px 10px; border: 1px solid var(--border-mid); border-radius: var(--radius-sm); font-size: 14px; background: var(--surface); color: var(--text); }
+
+    .btn-main { width: 100%; padding: 13px; font-size: 15px; font-weight: 600; border-radius: var(--radius-sm); border: 1px solid var(--border-mid); background: var(--surface); color: var(--text); cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 1rem; transition: background 0.12s; }
+    .btn-main:hover { background: var(--bg); }
+    .btn-main:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .result { display: none; }
+    .result.show { display: block; }
+
+    .preview { background: var(--bg); border-radius: var(--radius-sm); padding: 1rem; font-size: 15px; line-height: 1.75; color: var(--text); min-height: 80px; white-space: pre-wrap; margin-bottom: 8px; }
+    .hashtags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+    .hashtag { font-size: 13px; color: var(--accent); }
+    .charcount { font-size: 12px; color: var(--text-hint); text-align: right; margin-bottom: 0.75rem; }
+    .charcount.over { color: #dc2626; }
+
+    .action-row { display: flex; gap: 8px; }
+    .btn { flex: 1; padding: 9px; font-size: 13px; font-weight: 500; border-radius: var(--radius-sm); border: 1px solid var(--border-mid); background: var(--surface); color: var(--text); cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 5px; transition: background 0.12s; }
+    .btn:hover { background: var(--bg); }
+    .btn.accent { background: var(--accent-bg); border-color: var(--accent-border); color: var(--accent); }
+    .btn.ok { background: var(--success-bg); border-color: var(--success-border); color: var(--success); }
+
+    .schedule-list { display: flex; flex-direction: column; gap: 8px; }
+    .sitem { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 0.875rem 1rem; }
+    .sitem-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 5px; }
+    .sitem-title { font-size: 14px; font-weight: 500; display: flex; align-items: center; gap: 7px; }
+    .sitem-meta { font-size: 12px; color: var(--text-muted); margin-bottom: 5px; }
+    .sitem-preview { font-size: 13px; color: var(--text-muted); line-height: 1.5; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+    .badge { font-size: 11px; padding: 2px 8px; border-radius: 99px; font-weight: 500; }
+    .badge-scheduled { background: var(--accent-bg); color: var(--accent); }
+    .badge-draft { background: var(--bg); color: var(--text-muted); border: 1px solid var(--border-mid); }
+    .badge-posted { background: var(--success-bg); color: var(--success); }
+    .del-btn { background: none; border: none; cursor: pointer; color: var(--text-hint); font-size: 16px; padding: 2px 4px; transition: color 0.12s; }
+    .del-btn:hover { color: #dc2626; }
+
+    .empty { text-align: center; padding: 3rem 1rem; color: var(--text-hint); }
+    .empty-icon { font-size: 36px; margin-bottom: 10px; }
+
+    .banner { border-radius: var(--radius-sm); padding: 10px 12px; font-size: 13px; display: flex; align-items: flex-start; gap: 8px; margin-bottom: 1rem; }
+    .banner.warn { background: var(--warn-bg); border: 1px solid var(--warn-border); color: var(--warn-text); }
+
+    .spinner { width: 16px; height: 16px; border: 2px solid var(--border-mid); border-top-color: var(--text-muted); border-radius: 50%; animation: spin 0.7s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <h1>✨ X投稿スケジューラー</h1>
+    <p>勉強法・中高生向け情報を収集し、AIが投稿文を自動生成します</p>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('create')">📝 投稿を作成</button>
+    <button class="tab" onclick="switchTab('schedule')">📅 スケジュール一覧</button>
+  </div>
+
+  <!-- 作成パネル -->
+  <div class="panel active" id="panel-create">
+
+    <div class="card">
+      <div class="card-label"><span class="step">1</span> トピックを選ぶ</div>
+      <div class="keyword-grid" id="kwGrid">
+        <span class="kw active" data-kw="効率的な勉強法">効率的な勉強法</span>
+        <span class="kw" data-kw="記憶術・暗記法">記憶術・暗記法</span>
+        <span class="kw" data-kw="受験対策">受験対策</span>
+        <span class="kw" data-kw="集中力アップ">集中力アップ</span>
+        <span class="kw" data-kw="高校生の生活術">高校生の生活術</span>
+        <span class="kw" data-kw="中学生の悩み解決">中学生の悩み解決</span>
+        <span class="kw" data-kw="朝活・時間管理">朝活・時間管理</span>
+        <span class="kw" data-kw="モチベーション維持">モチベーション維持</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-label"><span class="step">2</span> トーンを選ぶ</div>
+      <div class="tone-grid">
+        <div class="tone active" data-tone="friendly">
+          <div class="tone-icon">😊</div>
+          <div class="tone-name">フレンドリー</div>
+          <div class="tone-desc">親しみやすく</div>
+        </div>
+        <div class="tone" data-tone="motivational">
+          <div class="tone-icon">🚀</div>
+          <div class="tone-name">モチベ系</div>
+          <div class="tone-desc">やる気を引き出す</div>
+        </div>
+        <div class="tone" data-tone="practical">
+          <div class="tone-icon">✅</div>
+          <div class="tone-name">実践的</div>
+          <div class="tone-desc">すぐ使えるTips</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-label"><span class="step">3</span> スケジュール設定</div>
+      <div style="margin-bottom:10px;">
+        <div class="field-label" style="margin-bottom:6px; font-size:12px; color:var(--text-muted);">投稿頻度</div>
+        <div class="freq-grid">
+          <div class="freq active" data-freq="daily">毎日</div>
+          <div class="freq" data-freq="weekday">平日のみ</div>
+          <div class="freq" data-freq="3week">週3回</div>
+          <div class="freq" data-freq="weekly">週1回</div>
+        </div>
+      </div>
+      <div style="margin-bottom:10px;">
+        <div class="field-label" style="margin-bottom:6px; font-size:12px; color:var(--text-muted);">投稿時間（複数可）</div>
+        <div class="time-slots">
+          <span class="tslot" data-t="07:00">07:00</span>
+          <span class="tslot active" data-t="08:00">08:00</span>
+          <span class="tslot" data-t="12:00">12:00</span>
+          <span class="tslot" data-t="17:00">17:00</span>
+          <span class="tslot" data-t="19:00">19:00</span>
+          <span class="tslot" data-t="21:00">21:00</span>
+          <span class="tslot" data-t="22:00">22:00</span>
+        </div>
+      </div>
+      <div class="date-row">
+        <div class="field-group">
+          <div class="field-label">開始日</div>
+          <input type="date" id="startDate" />
+        </div>
+        <div class="field-group">
+          <div class="field-label">終了日（任意）</div>
+          <input type="date" id="endDate" />
+        </div>
+      </div>
+    </div>
+
+    <button class="btn-main" id="genBtn" onclick="generate()">
+      ✨ AIで投稿文を生成する
+    </button>
+
+    <div class="result" id="result">
+      <div class="card">
+        <div class="card-label"><span class="step">4</span> 生成された投稿文</div>
+        <div class="preview" id="preview"></div>
+        <div class="hashtags" id="hashtagArea"></div>
+        <div class="charcount" id="charCount"></div>
+        <div class="action-row">
+          <button class="btn" onclick="generate()">🔄 再生成</button>
+          <button class="btn" onclick="saveDraft()">📌 下書き保存</button>
+          <button class="btn accent" onclick="schedulePost()">📅 スケジュール登録</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- スケジュール一覧パネル -->
+  <div class="panel" id="panel-schedule">
+    <div class="banner warn">
+      ⚠️ X APIキーを .env に設定すると実際に自動投稿されます。未設定の場合はコンソールにログ出力のみ。
+    </div>
+    <div id="scheduleList"></div>
+  </div>
+</div>
+
+<script>
+  const API = '';  // 同じサーバーなのでベースURLは空
+
+  let keywords = ['効率的な勉強法'];
+  let tone = 'friendly';
+  let freq = 'daily';
+  let times = ['08:00'];
+  let currentPost = '';
+  let currentHashtags = '';
+
+  // 今日の日付をセット
+  document.getElementById('startDate').value = new Date().toISOString().split('T')[0];
+
+  // キーワード選択
+  document.querySelectorAll('.kw').forEach(el => {
+    el.addEventListener('click', () => {
+      const kw = el.dataset.kw;
+      if (el.classList.contains('active')) {
+        if (keywords.length > 1) { el.classList.remove('active'); keywords = keywords.filter(k => k !== kw); }
+      } else { el.classList.add('active'); keywords.push(kw); }
+    });
+  });
+
+  // トーン選択
+  document.querySelectorAll('.tone').forEach(el => {
+    el.addEventListener('click', () => {
+      document.querySelectorAll('.tone').forEach(t => t.classList.remove('active'));
+      el.classList.add('active'); tone = el.dataset.tone;
+    });
+  });
+
+  // 頻度選択
+  document.querySelectorAll('.freq').forEach(el => {
+    el.addEventListener('click', () => {
+      document.querySelectorAll('.freq').forEach(f => f.classList.remove('active'));
+      el.classList.add('active'); freq = el.dataset.freq;
+    });
+  });
+
+  // 時間選択
+  document.querySelectorAll('.tslot').forEach(el => {
+    el.addEventListener('click', () => {
+      const t = el.dataset.t;
+      if (el.classList.contains('active')) {
+        if (times.length > 1) { el.classList.remove('active'); times = times.filter(x => x !== t); }
+      } else { el.classList.add('active'); times.push(t); }
+    });
+  });
+
+  // タブ切り替え
+  function switchTab(tab) {
+    document.querySelectorAll('.tab').forEach((t, i) => {
+      t.classList.toggle('active', (i === 0) === (tab === 'create'));
+    });
+    document.getElementById('panel-create').classList.toggle('active', tab === 'create');
+    document.getElementById('panel-schedule').classList.toggle('active', tab === 'schedule');
+    if (tab === 'schedule') loadSchedules();
+  }
+
+  // 生成
+  async function generate() {
+    const btn = document.getElementById('genBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<div class="spinner"></div> 生成中...';
+
+    try {
+      const res = await fetch('/api/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ keywords, tone })
+      });
+      const data = await res.json();
+      if (!data.success) throw new Error(data.error);
+
+      currentPost = data.body;
+      currentHashtags = data.hashtags;
+
+      document.getElementById('preview').textContent = currentPost;
+      const ha = document.getElementById('hashtagArea');
+      ha.innerHTML = '';
+      currentHashtags.split(/\s+/).filter(t => t.startsWith('#')).forEach(tag => {
+        const s = document.createElement('span');
+        s.className = 'hashtag'; s.textContent = tag; ha.appendChild(s);
+      });
+
+      const len = (currentPost + '\n\n' + currentHashtags).length;
+      const cc = document.getElementById('charCount');
+      cc.textContent = len + '文字';
+      cc.className = 'charcount' + (len > 280 ? ' over' : '');
+
+      document.getElementById('result').classList.add('show');
+    } catch (e) {
+      alert('生成に失敗しました: ' + e.message);
+    }
+
+    btn.disabled = false;
+    btn.innerHTML = '✨ AIで投稿文を生成する';
+  }
+
+  // スケジュール登録
+  async function schedulePost() { await saveSchedule('scheduled'); }
+  async function saveDraft() { await saveSchedule('draft'); }
+
+  async function saveSchedule(status) {
+    if (!currentPost) return;
+    const res = await fetch('/api/schedules', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        keywords, tone, freq, times,
+        startDate: document.getElementById('startDate').value,
+        endDate: document.getElementById('endDate').value,
+        post: currentPost,
+        hashtags: currentHashtags,
+        status
+      })
+    });
+    const data = await res.json();
+    if (data.success) {
+      const label = status === 'scheduled' ? 'スケジュールに登録しました！' : '下書きに保存しました！';
+      alert(label);
+    }
+  }
+
+  // スケジュール一覧
+  async function loadSchedules() {
+    const res = await fetch('/api/schedules');
+    const data = await res.json();
+    renderSchedules(data.schedules || []);
+  }
+
+  function freqLabel(f) {
+    return { daily: '毎日', weekday: '平日のみ', '3week': '週3回', weekly: '週1回' }[f] || f;
+  }
+
+  function renderSchedules(list) {
+    const el = document.getElementById('scheduleList');
+    if (!list.length) {
+      el.innerHTML = '<div class="empty"><div class="empty-icon">📭</div><div>スケジュールがまだありません</div></div>';
+      return;
+    }
+    const badgeMap = { scheduled: ['badge-scheduled', '予約済み'], draft: ['badge-draft', '下書き'], posted: ['badge-posted', '投稿済み'] };
+    el.innerHTML = '<div class="schedule-list">' + list.map(s => {
+      const [cls, label] = badgeMap[s.status] || badgeMap.draft;
+      const endStr = s.endDate ? ` 〜 ${s.endDate}` : '';
+      return `<div class="sitem">
+        <div class="sitem-header">
+          <div class="sitem-title">${s.keywords.join('・')}<span class="badge ${cls}">${label}</span></div>
+          <button class="del-btn" onclick="deleteSchedule('${s.id}')">🗑</button>
+        </div>
+        <div class="sitem-meta">⏰ ${freqLabel(s.freq)} ${s.times.join('・')} ｜ 📅 ${s.startDate}${endStr}</div>
+        <div class="sitem-preview">${s.post}</div>
+      </div>`;
+    }).join('') + '</div>';
+  }
+
+  async function deleteSchedule(id) {
+    if (!confirm('削除しますか？')) return;
+    await fetch('/api/schedules/' + id, { method: 'DELETE' });
+    loadSchedules();
+  }
+</script>
+</body>
+</html>
